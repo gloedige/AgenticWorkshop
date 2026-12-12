@@ -13,3 +13,4 @@
 - Spielregeln um den „Tres!“-Ruf ergänzt; Sonderkarten haben erklärende Tooltips.
 - Accessibility-Politur: Tastaturfokus, `aria-live`-Hinweise, Farb-Symbole, Kontrast und Reduced Motion.
 - Tests auf 39 erweitert; Produktions-Build erfolgreich.
+- Projektabschluss: Epic 1 + 2 sind umgesetzt und verifiziert; Epic 3 bleibt als optionales eigenes Feature offen.

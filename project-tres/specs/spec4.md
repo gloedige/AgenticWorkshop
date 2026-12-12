@@ -4,7 +4,7 @@
 
 - **Nummer:** 4
 - **Erstellt:** 2026-12-12
-- **Status:** Abgeschlossen – Umsetzungsgrundlage (Bestätigung des Nutzers steht noch aus)
+- **Status:** Abgeschlossen – Epic 1 + 2 umgesetzt; Epic 3 optional/nicht umgesetzt
 - **Quelle:** `spec1.md`, `spec2.md`, `spec3.md` (Grill-Runden 1–3)
 
 ## Ausgangslage

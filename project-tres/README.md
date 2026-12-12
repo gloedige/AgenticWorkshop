@@ -15,6 +15,8 @@ npm test         # Vitest
 
 - **Epic 1:** Spiel-Kern, Start-Screen, spielbare Runde gegen Zufalls-Bots, Regeln, Gewinn/Neue Runde.
 - **Epic 2:** Mittel-Bot-Heuristik, „Tres!“-Ruf mit 3-s-Countdown, Accessibility- und Design-Politur.
-- **Epic 3 (geplant):** Bot-Schwierigkeitsgrade Leicht/Schwer und Schwierigkeitswähler.
+- **Epic 3 (optional, nicht umgesetzt):** Bot-Schwierigkeitsgrade Leicht/Schwer und Schwierigkeitswähler — kann später über `/plan-custom-epic` ergänzt werden.
+
+**Projektstand:** Epic 1 + 2 sind abgeschlossen, getestet und gebaut. Das Projekt ist damit für den Workshop-Umfang fertig.
 
 Specs: `specs/spec1.md`–`spec4.md` · Architektur-Entscheidungen: `docs/adr/`.
