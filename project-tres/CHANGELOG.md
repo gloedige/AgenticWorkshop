@@ -8,3 +8,8 @@
 - Spielbare Runde gegen Zufalls-Bots inklusive Farbwahl, Strafen, Gewinn-Screen und „Neue Runde“.
 - Eigenes, klassisch angelehntes Kartendesign mit Farb-Symbolen und eigener Kartenrückseite.
 - 27 Unit-Tests für Spiellogik und Bot-Entscheidungen; Produktions-Build erfolgreich.
+- Epic 2 umgesetzt: Mittel-Bot-Heuristik mit Sonderkarten-Priorität, Farbstrategie, Wild-Farbwahl und Stapeln der niedrigsten ausreichenden Strafe — nur mit öffentlichen Infos.
+- „Tres!“-Ruf mit sichtbarem 3-Sekunden-Countdown, automatischem Fokus auf den Ruf-Button, pausiertem nächsten Zug und 2 Strafkarten bei Ablauf.
+- Spielregeln um den „Tres!“-Ruf ergänzt; Sonderkarten haben erklärende Tooltips.
+- Accessibility-Politur: Tastaturfokus, `aria-live`-Hinweise, Farb-Symbole, Kontrast und Reduced Motion.
+- Tests auf 39 erweitert; Produktions-Build erfolgreich.
