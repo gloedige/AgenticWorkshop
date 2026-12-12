@@ -12,6 +12,7 @@
   [disabled]="disabled()"
   [attr.aria-disabled]="muted() ? 'true' : null"
   [attr.aria-label]="ariaLabel()"
+  [attr.title]="tooltip()"
   (click)="cardClick.emit(card())"
 >
   <span class="card__corner card__corner--top">{{ centerLabel() }}</span>

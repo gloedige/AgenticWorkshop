@@ -1,7 +1,14 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { Card, GameConfig, GameState, Color } from '../core/card.model';
+import {
+  Card,
+  Color,
+  GameConfig,
+  GameState,
+  TresWindow
+} from '../core/card.model';
 import {
   BOT_TURN_DELAY_MS,
+  callTres as engineCallTres,
   createGame,
   drawCard,
   endTurn,
@@ -9,6 +16,7 @@ import {
   getWinner,
   isWildCard,
   playCard,
+  resolveTresTimeout,
   takePenalty
 } from '../core/game-engine';
 import { chooseBotAction, randomColor } from '../core/bots';
@@ -19,6 +27,8 @@ export class GameService {
   readonly pendingWild = signal<Card | null>(null);
   readonly rulesOpen = signal(false);
   readonly message = signal('');
+  readonly notice = signal('');
+  readonly tresRemainingMs = signal(0);
 
   readonly human = computed(
     () => this.state()?.players.find((player) => player.isHuman) ?? null
@@ -63,6 +73,27 @@ export class GameService {
     const state = this.state();
     return state ? getWinner(state) : null;
   });
+  readonly tresWindow = computed(() => this.state()?.tresWindow ?? null);
+  readonly tresWindowForHuman = computed(() => {
+    const tresWindow = this.tresWindow();
+    const human = this.human();
+    return tresWindow && human && tresWindow.playerId === human.id
+      ? tresWindow
+      : null;
+  });
+  readonly tresSeconds = computed(() =>
+    Math.max(0, Math.ceil(this.tresRemainingMs() / 1000))
+  );
+  readonly tresProgress = computed(() => {
+    const tresWindow = this.tresWindowForHuman();
+    if (!tresWindow) {
+      return 0;
+    }
+    return Math.max(
+      0,
+      Math.min(100, (this.tresRemainingMs() / tresWindow.durationMs) * 100)
+    );
+  });
   readonly canDraw = computed(() => {
     const state = this.state();
     const human = this.human();
@@ -84,16 +115,25 @@ export class GameService {
 
   private config: GameConfig | null = null;
   private botTimer: number | null = null;
+  private tresTimer: number | null = null;
+  private noticeTimer: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.clearBotTimer());
+    this.destroyRef.onDestroy(() => {
+      this.clearBotTimer();
+      this.clearTresTimer();
+      this.clearNoticeTimer();
+    });
   }
 
   startGame(config: GameConfig): void {
     this.config = config;
     this.pendingWild.set(null);
     this.rulesOpen.set(false);
+    this.notice.set('');
+    this.clearTresTimer();
+    this.clearNoticeTimer();
     this.applyState(createGame(config));
   }
 
@@ -161,6 +201,15 @@ export class GameService {
     this.applyState(endTurn(state, human.id).state);
   }
 
+  callTres(): void {
+    const state = this.state();
+    const tresWindow = this.tresWindowForHuman();
+    if (!state || !tresWindow) {
+      return;
+    }
+    this.applyState(engineCallTres(state, tresWindow.playerId).state);
+  }
+
   openRules(): void {
     this.clearBotTimer();
     this.rulesOpen.set(true);
@@ -174,10 +223,31 @@ export class GameService {
   private applyState(next: GameState): void {
     this.state.set(next);
     this.updateMessage(next);
+    this.handleTresEvent(next);
+
+    const human = next.players.find((player) => player.isHuman);
+    if (next.tresWindow && human && next.tresWindow.playerId === human.id) {
+      this.startTresTimer(next.tresWindow);
+      return;
+    }
+
+    this.clearTresTimer();
     this.scheduleBotTurn();
   }
 
   private updateMessage(state: GameState): void {
+    if (state.tresWindow) {
+      const player = state.players.find(
+        (entry) => entry.id === state.tresWindow?.playerId
+      );
+      this.message.set(
+        player?.isHuman
+          ? 'Tres!-Fenster — rufe „Tres!“!'
+          : `${player?.name ?? 'Jemand'} ruft „Tres!“`
+      );
+      return;
+    }
+
     if (state.status === 'finished') {
       const winner = getWinner(state);
       this.message.set(
@@ -215,7 +285,12 @@ export class GameService {
     this.clearBotTimer();
 
     const state = this.state();
-    if (!state || state.status !== 'playing' || this.rulesOpen()) {
+    if (
+      !state ||
+      state.status !== 'playing' ||
+      state.tresWindow ||
+      this.rulesOpen()
+    ) {
       return;
     }
 
@@ -276,6 +351,83 @@ export class GameService {
       this.applyState(
         playCard(nextState, currentBot.id, drawn.id, chosenColor).state
       );
+    }
+  }
+
+  private handleTresEvent(state: GameState): void {
+    const event = state.lastEvent;
+    if (!event) {
+      return;
+    }
+
+    if (event.type === 'tres-called') {
+      const player = state.players.find((entry) => entry.id === event.playerId);
+      this.showNotice(
+        player?.isHuman
+          ? 'Du rufst „Tres!“.'
+          : `${player?.name ?? 'Jemand'} ruft „Tres!“!`
+      );
+      return;
+    }
+
+    if (event.type === 'tres-penalty') {
+      this.showNotice(
+        `Tres! verpasst — ${event.drawnCount ?? 2} Strafkarten.`
+      );
+    }
+  }
+
+  private startTresTimer(tresWindow: TresWindow): void {
+    this.clearTresTimer();
+    this.tresRemainingMs.set(Math.max(0, tresWindow.expiresAt - Date.now()));
+
+    this.tresTimer = window.setInterval(() => {
+      const state = this.state();
+      if (
+        !state ||
+        !state.tresWindow ||
+        state.tresWindow.playerId !== tresWindow.playerId
+      ) {
+        this.clearTresTimer();
+        return;
+      }
+
+      const remaining = Math.max(0, tresWindow.expiresAt - Date.now());
+      this.tresRemainingMs.set(remaining);
+      if (remaining <= 0) {
+        this.clearTresTimer();
+        const latest = this.state();
+        if (!latest || !latest.tresWindow) {
+          return;
+        }
+        this.applyState(
+          resolveTresTimeout(latest, tresWindow.playerId).state
+        );
+      }
+    }, 100);
+  }
+
+  private clearTresTimer(): void {
+    if (this.tresTimer !== null) {
+      window.clearInterval(this.tresTimer);
+      this.tresTimer = null;
+    }
+    this.tresRemainingMs.set(0);
+  }
+
+  private showNotice(message: string): void {
+    this.clearNoticeTimer();
+    this.notice.set(message);
+    this.noticeTimer = window.setTimeout(() => {
+      this.notice.set('');
+      this.noticeTimer = null;
+    }, 2600);
+  }
+
+  private clearNoticeTimer(): void {
+    if (this.noticeTimer !== null) {
+      window.clearTimeout(this.noticeTimer);
+      this.noticeTimer = null;
     }
   }
 

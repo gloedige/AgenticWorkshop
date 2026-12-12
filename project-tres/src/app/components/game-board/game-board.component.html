@@ -2,10 +2,21 @@
 <header class="game-header">
   <div class="brand" aria-label="tres">tres</div>
   <p class="turn-status" aria-live="polite">{{ game.message() }}</p>
-  <button class="ghost-button" type="button" (click)="game.openRules()">
+  <button
+    class="ghost-button"
+    type="button"
+    [disabled]="!!game.tresWindowForHuman()"
+    (click)="game.openRules()"
+  >
     Spielregeln
   </button>
 </header>
+
+@if (game.notice()) {
+  <div class="game-notice" role="status" aria-live="polite">
+    {{ game.notice() }}
+  </div>
+}
 
 <section
   class="table"
@@ -137,6 +148,33 @@
 </section>
 </div>
 
+@if (game.tresWindowForHuman()) {
+  <div class="tres-panel" role="alert" aria-live="assertive">
+    <div class="tres-panel__copy">
+      <p class="tres-panel__eyebrow">Letzte Karte!</p>
+      <p class="tres-panel__text">
+        Rufe „Tres!“, bevor der nächste Zug beginnt.
+      </p>
+    </div>
+    <button
+      #tresButton
+      class="tres-button"
+      type="button"
+      autofocus
+      aria-label="Tres rufen"
+      (click)="game.callTres()"
+    >
+      TRES!
+      <span class="tres-button__time" aria-hidden="true">
+        {{ game.tresSeconds() }}
+      </span>
+    </button>
+    <div class="tres-progress" aria-hidden="true">
+      <span [style.width.%]="game.tresProgress()"></span>
+    </div>
+  </div>
+}
+
 @if (game.pendingWild()) {
   <div class="modal-backdrop">
     <div
@@ -154,6 +192,7 @@
           <button
             type="button"
             class="color-option color-option--{{ color }}"
+            [attr.autofocus]="color === 'red' ? '' : null"
             (click)="game.chooseColor(color)"
           >
             <span aria-hidden="true">{{ colorSymbol(color) }}</span>
@@ -183,6 +222,7 @@
       <button
         class="button button--primary win-modal__button"
         type="button"
+        autofocus
         (click)="game.newRound()"
       >
         Neue Runde

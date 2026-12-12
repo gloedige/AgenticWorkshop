@@ -44,6 +44,17 @@ const TYPE_CENTERS: Record<CardType, string> = {
   'wild-draw-four': '+4'
 };
 
+const TYPE_TOOLTIPS: Record<CardType, string> = {
+  number: '',
+  skip: 'Aussetzen: Die nächste Person setzt aus.',
+  reverse: 'Richtung: Die Spielrichtung dreht sich.',
+  'draw-two':
+    'Zieh zwei: Die nächste Person nimmt zwei Karten oder stapelt.',
+  wild: 'Wild: Du wählst die neue Farbe.',
+  'wild-draw-four':
+    'Wild Draw Four: Farbe wählen, die nächste Person nimmt vier Karten oder stapelt.'
+};
+
 @Component({
   selector: 'app-card',
   standalone: true,
@@ -80,5 +91,9 @@ export class CardComponent {
   readonly ariaLabel = computed(() => {
     const state = this.playable() ? 'spielbar' : 'nicht spielbar';
     return `${this.colorName()} ${this.ariaTypeLabel()}, ${state}`;
+  });
+  readonly tooltip = computed(() => {
+    const tooltip = TYPE_TOOLTIPS[this.card().type];
+    return tooltip || null;
   });
 }

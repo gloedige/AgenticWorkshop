@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Card, CardColor, CardType, Color, GameState, Player } from './card.model';
 import { createDeck } from './deck';
 import {
+  callTres,
   createGame,
   drawCard,
   endTurn,
@@ -10,7 +11,9 @@ import {
   HAND_SIZE,
   playCard,
   reshuffleDiscard,
-  takePenalty
+  resolveTresTimeout,
+  takePenalty,
+  TRES_WINDOW_MS
 } from './game-engine';
 
 function card(
@@ -423,5 +426,113 @@ describe('drawing and reshuffling', () => {
     expect(reshuffleDiscard(state)).toBe(true);
     expect(state.discard).toHaveLength(1);
     expect(state.deck).toHaveLength(2);
+  });
+});
+
+describe('Tres call', () => {
+  it('opens a window when the human plays the penultimate card', () => {
+    const state = makeState({
+      humanHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ]
+    });
+
+    const result = playCard(state, 'human', 'red-3', undefined, 1000);
+
+    expect(result.state.tresWindow).toEqual({
+      playerId: 'human',
+      startedAt: 1000,
+      expiresAt: 1000 + TRES_WINDOW_MS,
+      durationMs: TRES_WINDOW_MS
+    });
+  });
+
+  it('lets a bot call automatically without a window', () => {
+    const state = makeState({
+      currentPlayerIndex: 1,
+      botHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ]
+    });
+
+    const result = playCard(state, 'bot-1', 'red-3', undefined, 1000);
+
+    expect(result.state.tresWindow).toBeNull();
+    expect(result.event.type).toBe('tres-called');
+    expect(result.event.playerId).toBe('bot-1');
+  });
+
+  it('clears the window when the human calls Tres in time', () => {
+    const state = makeState({
+      humanHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ]
+    });
+    const played = playCard(state, 'human', 'red-3', undefined, 1000);
+
+    const called = callTres(played.state, 'human', 1200);
+
+    expect(called.state.tresWindow).toBeNull();
+    expect(called.event.type).toBe('tres-called');
+  });
+
+  it('adds two penalty cards when the window expires', () => {
+    const state = makeState({
+      humanHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ],
+      deck: [
+        card('d1', 'blue', 'number', 1),
+        card('d2', 'green', 'number', 2)
+      ]
+    });
+    const played = playCard(state, 'human', 'red-3', undefined, 1000);
+
+    const resolved = resolveTresTimeout(played.state, 'human');
+
+    expect(resolved.state.tresWindow).toBeNull();
+    expect(resolved.state.players[0].hand).toHaveLength(3);
+    expect(resolved.event.type).toBe('tres-penalty');
+    expect(resolved.event.drawnCount).toBe(2);
+  });
+
+  it('does not penalize when the hand is no longer at one card', () => {
+    const state = makeState({
+      humanHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ]
+    });
+    const played = playCard(state, 'human', 'red-3', undefined, 1000);
+    played.state.players[0].hand.push(card('extra', 'red', 'number', 9));
+
+    const resolved = resolveTresTimeout(played.state, 'human');
+
+    expect(resolved.state.players[0].hand).toHaveLength(2);
+    expect(resolved.state.tresWindow).toBeNull();
+    expect(resolved.event.type).toBe('tres-expired');
+  });
+
+  it('treats a too-late call as a penalty', () => {
+    const state = makeState({
+      humanHand: [
+        card('red-3', 'red', 'number', 3),
+        card('blue-1', 'blue', 'number', 1)
+      ],
+      deck: [
+        card('d1', 'blue', 'number', 1),
+        card('d2', 'green', 'number', 2)
+      ]
+    });
+    const played = playCard(state, 'human', 'red-3', undefined, 1000);
+
+    const late = callTres(played.state, 'human', 5000);
+
+    expect(late.state.tresWindow).toBeNull();
+    expect(late.event.type).toBe('tres-penalty');
   });
 });

@@ -37,6 +37,120 @@
   text-align: center;
 }
 
+.game-notice {
+  align-self: center;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 201, 74, 0.35);
+  border-radius: 999px;
+  background: rgba(20, 16, 8, 0.92);
+  color: var(--gold-bright);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tres-panel {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: min(560px, calc(100vw - 24px));
+  padding: 12px 14px 16px;
+  border: 1px solid rgba(255, 120, 90, 0.6);
+  border-radius: 18px;
+  background: linear-gradient(
+    180deg,
+    rgba(80, 20, 15, 0.97),
+    rgba(40, 10, 8, 0.97)
+  );
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6),
+    0 0 30px rgba(255, 80, 40, 0.22);
+  transform: translateX(-50%);
+}
+
+.tres-panel__copy {
+  flex: 1;
+}
+
+.tres-panel__eyebrow {
+  margin: 0 0 2px;
+  color: #ffb09a;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tres-panel__text {
+  margin: 0;
+  color: #ffe2d8;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.tres-button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe28a, #ffb01f);
+  box-shadow: 0 0 0 3px rgba(255, 120, 60, 0.5),
+    0 8px 22px rgba(255, 90, 40, 0.4);
+  color: #2a1204;
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  animation: tres-pulse 0.9s ease-in-out infinite alternate;
+}
+
+.tres-button:hover {
+  filter: brightness(1.07);
+}
+
+.tres-button__time {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(42, 18, 4, 0.85);
+  color: #ffe28a;
+  font-size: 0.8rem;
+}
+
+.tres-progress {
+  position: absolute;
+  right: 14px;
+  bottom: 7px;
+  left: 14px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tres-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffc94a, #ff5a3c);
+  transition: width 0.1s linear;
+}
+
+@keyframes tres-pulse {
+  from {
+    transform: scale(0.98);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+
 .table {
   position: relative;
   flex: 1;
@@ -464,6 +578,21 @@
 
   .hand app-card {
     --card-width: 68px;
+  }
+
+  .tres-panel {
+    bottom: 10px;
+    gap: 10px;
+    padding: 10px 10px 14px;
+  }
+
+  .tres-panel__text {
+    font-size: 0.74rem;
+  }
+
+  .tres-button {
+    padding: 12px 14px;
+    font-size: 0.95rem;
   }
 }
 

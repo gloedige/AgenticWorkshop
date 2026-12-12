@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Card, CardColor, CardType, COLORS, GameState, Player } from './card.model';
-import { chooseBotAction, chooseRandomBotAction, randomColor } from './bots';
+import {
+  chooseBotAction,
+  chooseMediumBotAction,
+  chooseRandomBotAction,
+  mostCommonColor,
+  randomColor
+} from './bots';
 
 function card(
   id: string,
@@ -116,18 +122,122 @@ describe('random bot', () => {
     });
   });
 
-  it('uses the random baseline for every difficulty in Epic 1', () => {
+});
+
+describe('medium bot', () => {
+  it('prefers an action card over a number', () => {
     const state = makeState({
       botHand: [
-        card('red-3', 'red', 'number', 3),
-        card('blue-1', 'blue', 'number', 1)
+        card('red-5', 'red', 'number', 5),
+        card('red-skip', 'red', 'skip')
       ]
     });
 
-    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
-      const action = chooseBotAction(state, 'bot-1', difficulty);
-      expect(action.type).toBe('play');
+    const action = chooseMediumBotAction(state, 'bot-1');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('red-skip');
+      expect(action.chosenColor).toBeUndefined();
     }
+  });
+
+  it('prefers a wild card over a normal number card', () => {
+    const state = makeState({
+      botHand: [card('wild', 'wild', 'wild'), card('red-5', 'red', 'number', 5)]
+    });
+
+    const action = chooseMediumBotAction(state, 'bot-1');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('wild');
+      expect(action.chosenColor).toBe('red');
+    }
+  });
+
+  it('chooses the most common own color for a wild card', () => {
+    const state = makeState({
+      botHand: [card('wild', 'wild', 'wild'), card('blue-1', 'blue', 'number', 1)]
+    });
+
+    const action = chooseMediumBotAction(state, 'bot-1');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('wild');
+      expect(action.chosenColor).toBe('blue');
+    }
+  });
+
+  it('stacks the lowest sufficient draw card', () => {
+    const state = makeState({
+      botHand: [
+        card('red-draw-two', 'red', 'draw-two'),
+        card('wild-four', 'wild', 'wild-draw-four')
+      ],
+      top: card('top-draw-two', 'blue', 'draw-two'),
+      pendingDraw: 2
+    });
+
+    const action = chooseMediumBotAction(state, 'bot-1');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('red-draw-two');
+    }
+  });
+
+  it('picks the most common color for a stacked wild draw four', () => {
+    const state = makeState({
+      botHand: [
+        card('wild-four', 'wild', 'wild-draw-four'),
+        card('red-5', 'red', 'number', 5),
+        card('red-6', 'red', 'number', 6)
+      ],
+      top: card('top-wild-four', 'wild', 'wild-draw-four'),
+      pendingDraw: 4
+    });
+
+    const action = chooseMediumBotAction(state, 'bot-1');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('wild-four');
+      expect(action.chosenColor).toBe('red');
+    }
+  });
+
+  it('is used by the difficulty dispatcher for medium', () => {
+    const state = makeState({
+      botHand: [
+        card('red-5', 'red', 'number', 5),
+        card('red-skip', 'red', 'skip')
+      ]
+    });
+
+    const action = chooseBotAction(state, 'bot-1', 'medium');
+
+    expect(action.type).toBe('play');
+    if (action.type === 'play') {
+      expect(action.cardId).toBe('red-skip');
+    }
+  });
+
+  it('returns the most common color of a hand', () => {
+    const player: Player = {
+      id: 'bot-1',
+      name: 'Bot 1',
+      isHuman: false,
+      hand: [
+        card('red-1', 'red', 'number', 1),
+        card('red-2', 'red', 'number', 2),
+        card('blue-1', 'blue', 'number', 1),
+        card('wild', 'wild', 'wild')
+      ]
+    };
+
+    expect(mostCommonColor(player)).toBe('red');
   });
 });
 

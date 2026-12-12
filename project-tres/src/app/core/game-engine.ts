@@ -11,6 +11,8 @@ import { createDeck, shuffle } from './deck';
 
 export const HAND_SIZE = 7;
 export const BOT_TURN_DELAY_MS = 700;
+export const TRES_WINDOW_MS = 3000;
+export const TRES_PENALTY = 2;
 
 export function getPlayer(state: GameState, playerId: string): Player | undefined {
   return state.players.find((player) => player.id === playerId);
@@ -145,7 +147,8 @@ export function playCard(
   state: GameState,
   playerId: string,
   cardId: string,
-  chosenColor?: Color
+  chosenColor?: Color,
+  now: number = Date.now()
 ): { state: GameState; event: GameEvent } {
   const currentPlayer = assertCurrentPlayer(state, playerId);
   const card = currentPlayer.hand.find((entry) => entry.id === cardId);
@@ -186,8 +189,76 @@ export function playCard(
     return { state: next, event: next.lastEvent };
   }
 
+  if (player.hand.length === 1 && player.isHuman) {
+    next.tresWindow = {
+      playerId: player.id,
+      startedAt: now,
+      expiresAt: now + TRES_WINDOW_MS,
+      durationMs: TRES_WINDOW_MS
+    };
+  }
+
   applySpecialEffect(next, played);
-  next.lastEvent = { type: 'card-played', playerId, cardId };
+  next.lastEvent =
+    player.hand.length === 1 && !player.isHuman
+      ? { type: 'tres-called', playerId, cardId }
+      : { type: 'card-played', playerId, cardId };
+  return { state: next, event: next.lastEvent };
+}
+
+export function callTres(
+  state: GameState,
+  playerId: string,
+  now: number = Date.now()
+): { state: GameState; event: GameEvent } {
+  const window = state.tresWindow;
+  if (!window || window.playerId !== playerId) {
+    throw new Error('There is no Tres window for this player');
+  }
+
+  if (now > window.expiresAt) {
+    return resolveTresTimeout(state, playerId);
+  }
+
+  const next = cloneState(state);
+  next.tresWindow = null;
+  next.lastEvent = { type: 'tres-called', playerId };
+  return { state: next, event: next.lastEvent };
+}
+
+export function resolveTresTimeout(
+  state: GameState,
+  playerId: string
+): { state: GameState; event: GameEvent } {
+  const window = state.tresWindow;
+  if (!window || window.playerId !== playerId) {
+    throw new Error('There is no Tres window for this player');
+  }
+
+  const next = cloneState(state);
+  const player = getPlayer(next, playerId);
+  if (!player) {
+    throw new Error('Player not found');
+  }
+
+  next.tresWindow = null;
+
+  if (player.hand.length !== 1) {
+    next.lastEvent = { type: 'tres-expired', playerId };
+    return { state: next, event: next.lastEvent };
+  }
+
+  let drawn = 0;
+  for (let index = 0; index < TRES_PENALTY; index += 1) {
+    const card = drawOne(next);
+    if (!card) {
+      break;
+    }
+    player.hand.push(card);
+    drawn += 1;
+  }
+
+  next.lastEvent = { type: 'tres-penalty', playerId, drawnCount: drawn };
   return { state: next, event: next.lastEvent };
 }
 

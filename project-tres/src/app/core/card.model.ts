@@ -35,7 +35,9 @@ export interface GameConfig {
 
 export interface TresWindow {
   playerId: string;
+  startedAt: number;
   expiresAt: number;
+  durationMs: number;
 }
 
 export type GameEventType =
@@ -45,7 +47,10 @@ export type GameEventType =
   | 'penalty-taken'
   | 'turn-ended'
   | 'round-finished'
-  | 'no-card';
+  | 'no-card'
+  | 'tres-called'
+  | 'tres-penalty'
+  | 'tres-expired';
 
 export interface GameEvent {
   type: GameEventType;

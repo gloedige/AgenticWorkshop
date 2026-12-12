@@ -1,4 +1,10 @@
-import { Component, inject } from '@angular/core';
+import {
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  viewChild
+} from '@angular/core';
 import { Card, Color, COLORS } from '../../core/card.model';
 import { GameService } from '../../services/game.service';
 import { CardComponent } from '../card/card.component';
@@ -13,6 +19,17 @@ import { CardComponent } from '../card/card.component';
 export class GameBoardComponent {
   readonly game = inject(GameService);
   readonly colors = COLORS;
+  private readonly tresButton =
+    viewChild<ElementRef<HTMLButtonElement>>('tresButton');
+
+  constructor() {
+    effect(() => {
+      const button = this.tresButton();
+      if (button && this.game.tresWindowForHuman()) {
+        window.setTimeout(() => button.nativeElement.focus(), 0);
+      }
+    });
+  }
   readonly colorNames: Record<Color, string> = {
     red: 'Rot',
     yellow: 'Gelb',
