@@ -39,11 +39,11 @@ window.STAGES = [
   },
   {
     stage: 5,
-    type: "mc",
-    question: "Welches Tier gilt in Deutschland als Glücksbringer für das neue Jahr?",
-    options: ["Schwein", "Katze", "Hund", "Pferd"],
-    correctIndex: 0,
-    reward: "🐷 Glücksschwein gezündet!",
+    type: "memory",
+    question: "Finde alle acht Sylvester-Paare.",
+    pairs: 8,
+    symbols: ["🚀", "🐷", "🍀", "🥂", "🕛", "🎆", "⭐", "🪙"],
+    reward: "🐷 Glücksschwein-Paar gefunden — Lunte 5 brennt!",
     fuseLabel: "Lunte 5"
   },
   {
@@ -73,12 +73,12 @@ window.STAGES = [
   },
   {
     stage: 8,
-    type: "mc",
+    type: "speedclick",
     question:
-      "Wie heißt der schottische Brauch, bei dem die erste Person nach Mitternacht über die Schwelle tritt?",
-    options: ["First Footing", "Hogmanay", "Ceilidh", "Up Helly Aa"],
-    correctIndex: 0,
-    reward: "👣 First Footing gezündet!",
+      "Klicke die sechs Raketen in der richtigen Reihenfolge an — von 1 bis 6.",
+    targetCount: 6,
+    timeLimitMs: 15000,
+    reward: "🚀 Raketen gezündet — Lunte 8 brennt!",
     fuseLabel: "Lunte 8"
   },
   {
@@ -102,12 +102,12 @@ window.STAGES = [
   },
   {
     stage: 11,
-    type: "mc",
+    type: "speedclick",
     question:
-      "Was wirft man in Italien zu Silvester der Tradition nach aus dem Fenster?",
-    options: ["Alte Möbel", "Münzen", "Blumen", "Konfetti"],
-    correctIndex: 0,
-    reward: "🪑 Möbel raus, Funke rein!",
+      "Sechs Funken wirbeln durcheinander. Triff sie in der Reihenfolge 1 bis 6.",
+    targetCount: 6,
+    timeLimitMs: 15000,
+    reward: "✨ Funkenreigen gelöst — Lunte 11 brennt!",
     fuseLabel: "Lunte 11"
   },
   {

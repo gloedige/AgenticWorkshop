@@ -50,6 +50,9 @@
   let activeStage = null;
   let toastTimer = 0;
   let storageWarningShown = false;
+  let speedclickSession = null;
+  let memorySession = null;
+  let feedbackToken = 0;
   let progress = loadProgress();
 
   function isPlayable() {
@@ -63,7 +66,7 @@
     const nextStage = LOGIC.getNextStage(progress, TOTAL);
 
     elements.progressText.textContent = `${solvedCount} von ${TOTAL} Lunten gezündet`;
-    elements.progressHint.hidden = solvedCount > 0;
+    elements.progressHint.hidden = solvedCount > 0 || !playable;
     elements.progressFill.style.width = TOTAL
       ? `${(solvedCount / TOTAL) * 100}%`
       : "0%";
@@ -116,7 +119,7 @@
       elements.battery.append(item);
     });
 
-    if (progress.completed) {
+    if (progress.completed && playable) {
       showCompletionBanner();
     } else {
       hideCompletionBanner();
@@ -143,6 +146,12 @@
       return;
     }
 
+    // A queued close event from a previously escaped dialog must not leak
+    // timers or feedback into the newly opened dialog.
+    stopSpeedclickSession();
+    stopMemorySession();
+    feedbackToken += 1;
+
     activeStage = stage;
     elements.dialogEyebrow.textContent = `${stage.fuseLabel || `Lunte ${stage.stage}`} · Stufe ${stage.stage} von ${TOTAL}`;
     elements.dialogTitle.textContent = stage.question;
@@ -150,10 +159,18 @@
     elements.feedback.classList.remove("task-feedback--error");
     elements.taskContent.replaceChildren();
 
+    elements.submitButton.hidden = true;
+
     if (stage.type === "mc") {
       buildMultipleChoice(stage);
+      elements.submitButton.hidden = false;
     } else if (stage.type === "text") {
       buildTextAnswer();
+      elements.submitButton.hidden = false;
+    } else if (stage.type === "memory") {
+      buildMemory(stage);
+    } else if (stage.type === "speedclick") {
+      buildSpeedclick(stage);
     } else {
       const message = document.createElement("p");
       message.className = "task-content__message";
@@ -163,9 +180,15 @@
 
     elements.dialog.showModal();
     window.requestAnimationFrame(() => {
-      const firstInput = elements.taskContent.querySelector("input");
-      if (firstInput) {
-        firstInput.focus();
+      if (stage.type === "speedclick" && speedclickSession) {
+        placeSpeedclickTargets(speedclickSession, 0);
+        startSpeedclickTimer();
+      }
+      const firstInteractive = elements.taskContent.querySelector(
+        "input, button"
+      );
+      if (firstInteractive) {
+        firstInteractive.focus();
       } else {
         elements.dialogClose.focus();
       }
@@ -225,7 +248,509 @@
     elements.taskContent.append(label, input);
   }
 
+  function buildSpeedclick(stage) {
+    const targetCount = Math.max(
+      2,
+      Math.min(9, Number(stage.targetCount) || 6)
+    );
+    const timeLimit = Math.max(3000, Number(stage.timeLimitMs) || 15000);
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "minigame minigame--speedclick";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "minigame__toolbar";
+
+    const status = document.createElement("p");
+    status.id = "speedclick-status";
+    status.className = "minigame__status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = `Bereit — du hast ${Math.round(
+      timeLimit / 1000
+    )} Sekunden. Beginne mit Ziel 1.`;
+
+    const timer = document.createElement("p");
+    timer.id = "speedclick-timer";
+    timer.className = "minigame__timer";
+    timer.setAttribute("aria-hidden", "true");
+    timer.textContent = LOGIC.formatSeconds(timeLimit / 1000);
+
+    toolbar.append(status, timer);
+
+    const arena = document.createElement("div");
+    arena.className = "speedclick__arena";
+    arena.setAttribute("role", "group");
+    arena.setAttribute("aria-label", "Spielfeld mit nummerierten Zielen");
+
+    const untimedLabel = document.createElement("label");
+    untimedLabel.className = "minigame__option";
+
+    const untimed = document.createElement("input");
+    untimed.type = "checkbox";
+    untimed.id = "speedclick-untimed";
+
+    const untimedText = document.createElement("span");
+    untimedText.textContent = "Ohne Zeitdruck";
+
+    untimedLabel.append(untimed, untimedText);
+    wrapper.append(toolbar, arena, untimedLabel);
+    elements.taskContent.append(wrapper);
+
+    const targets = [];
+    for (let number = 1; number <= targetCount; number += 1) {
+      const target = document.createElement("button");
+      target.type = "button";
+      target.className = "speedclick__target";
+      target.dataset.number = String(number);
+      target.setAttribute("aria-label", `Ziel ${number}`);
+
+      const rocket = document.createElement("span");
+      rocket.className = "speedclick__rocket";
+      rocket.setAttribute("aria-hidden", "true");
+      rocket.textContent = "🚀";
+
+      const badge = document.createElement("span");
+      badge.className = "speedclick__number";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = String(number);
+
+      target.append(rocket, badge);
+      arena.append(target);
+      targets.push(target);
+    }
+
+    speedclickSession = {
+      stage,
+      targetCount,
+      timeLimit,
+      targets,
+      arena,
+      status,
+      timer,
+      untimed,
+      next: 1,
+      locked: false,
+      finished: false,
+      untimedMode: false,
+      startedAt: 0,
+      timerId: 0,
+      resetId: 0
+    };
+
+    arena.addEventListener("click", (event) => {
+      const target = event.target.closest(".speedclick__target");
+      if (
+        !target ||
+        target.disabled ||
+        !speedclickSession ||
+        speedclickSession.locked
+      ) {
+        return;
+      }
+      handleSpeedclickTarget(Number(target.dataset.number), target);
+    });
+
+    untimed.addEventListener("change", () => {
+      if (
+        !speedclickSession ||
+        speedclickSession.finished ||
+        speedclickSession.locked
+      ) {
+        return;
+      }
+      speedclickSession.untimedMode = untimed.checked;
+      if (untimed.checked) {
+        stopSpeedclickTimer();
+        speedclickSession.timer.textContent = "ohne Zeit";
+        speedclickSession.status.textContent =
+          "Ohne Zeitdruck — beginne mit Ziel 1.";
+      } else {
+        startSpeedclickTimer();
+        speedclickSession.status.textContent = `Zeit läuft — du hast ${Math.round(
+          speedclickSession.timeLimit / 1000
+        )} Sekunden.`;
+      }
+    });
+  }
+
+  function placeSpeedclickTargets(session, attempts) {
+    if (!session || session !== speedclickSession) {
+      return;
+    }
+    if (layoutSpeedclickTargets(session)) {
+      return;
+    }
+    if (attempts < 6) {
+      window.requestAnimationFrame(() => {
+        placeSpeedclickTargets(session, attempts + 1);
+      });
+    }
+  }
+
+  function layoutSpeedclickTargets(session) {
+    if (!session) {
+      return false;
+    }
+    const width = session.arena.clientWidth;
+    const height = session.arena.clientHeight;
+    if (!width || !height) {
+      return false;
+    }
+
+    const count = session.targetCount;
+    const columns = count <= 6 ? 3 : Math.ceil(count / 2);
+    const rows = Math.ceil(count / columns);
+    const cellWidth = width / columns;
+    const cellHeight = height / rows;
+    const size = Math.max(
+      42,
+      Math.min(58, cellWidth - 12, cellHeight - 12)
+    );
+
+    const slots = [];
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < columns; column += 1) {
+        slots.push({ row, column });
+      }
+    }
+
+    const shuffledSlots = LOGIC.shuffle(slots).slice(0, count);
+    session.targets.forEach((target, index) => {
+      const slot = shuffledSlots[index];
+      const jitterX = (cellWidth - size) * (0.2 + Math.random() * 0.6);
+      const jitterY = (cellHeight - size) * (0.2 + Math.random() * 0.6);
+      const left = slot.column * cellWidth + jitterX;
+      const top = slot.row * cellHeight + jitterY;
+
+      target.style.width = `${size}px`;
+      target.style.height = `${size}px`;
+      target.style.left = `${Math.max(6, Math.min(width - size - 6, left))}px`;
+      target.style.top = `${Math.max(6, Math.min(height - size - 6, top))}px`;
+    });
+
+    return true;
+  }
+
+  function startSpeedclickTimer() {
+    const session = speedclickSession;
+    if (!session || session.finished) {
+      return;
+    }
+    stopSpeedclickTimer();
+    session.startedAt = Date.now();
+    session.timer.textContent = LOGIC.formatSeconds(session.timeLimit / 1000);
+
+    if (session.untimedMode) {
+      session.timer.textContent = "ohne Zeit";
+      return;
+    }
+
+    session.timerId = window.setInterval(() => {
+      if (!speedclickSession || speedclickSession !== session || session.finished) {
+        return;
+      }
+      const remaining = session.timeLimit - (Date.now() - session.startedAt);
+      session.timer.textContent = LOGIC.formatSeconds(
+        Math.max(0, remaining) / 1000
+      );
+      if (remaining <= 0) {
+        failSpeedclick("Die Zeit ist abgelaufen — Blindgänger!");
+      }
+    }, 200);
+  }
+
+  function stopSpeedclickTimer() {
+    if (speedclickSession) {
+      window.clearInterval(speedclickSession.timerId);
+      speedclickSession.timerId = 0;
+    }
+  }
+
+  function handleSpeedclickTarget(number, target) {
+    const session = speedclickSession;
+    if (!session || session.finished || session.locked) {
+      return;
+    }
+
+    if (number !== session.next) {
+      failSpeedclick("Blindgänger — die Reihenfolge stimmt nicht!");
+      return;
+    }
+
+    target.disabled = true;
+    target.classList.add("speedclick__target--hit");
+    session.next += 1;
+    session.status.textContent = `${session.next - 1} von ${session.targetCount} getroffen.`;
+
+    if (session.next > session.targetCount) {
+      session.finished = true;
+      stopSpeedclickTimer();
+      window.clearTimeout(session.resetId);
+      solveActiveStage(session.stage);
+    }
+  }
+
+  function failSpeedclick(message) {
+    const session = speedclickSession;
+    if (!session || session.finished || session.locked) {
+      return;
+    }
+
+    session.locked = true;
+    stopSpeedclickTimer();
+    showFeedback(message, true);
+    session.arena.classList.remove("shake");
+    void session.arena.offsetWidth;
+    session.arena.classList.add("shake");
+
+    window.clearTimeout(session.resetId);
+    session.resetId = window.setTimeout(() => {
+      if (!speedclickSession || speedclickSession !== session) {
+        return;
+      }
+      resetSpeedclickAttempt();
+    }, 1300);
+  }
+
+  function resetSpeedclickAttempt() {
+    const session = speedclickSession;
+    if (!session || session.finished) {
+      return;
+    }
+
+    session.next = 1;
+    session.locked = false;
+    session.targets.forEach((target) => {
+      target.disabled = false;
+      target.classList.remove("speedclick__target--hit");
+    });
+    session.arena.classList.remove("shake");
+    session.status.textContent = session.untimedMode
+      ? "Neuer Versuch — ohne Zeitdruck, beginne mit Ziel 1."
+      : `Neuer Versuch — du hast wieder ${Math.round(
+          session.timeLimit / 1000
+        )} Sekunden.`;
+    elements.feedback.textContent = "";
+    elements.feedback.classList.remove("task-feedback--error");
+    placeSpeedclickTargets(session, 0);
+    startSpeedclickTimer();
+  }
+
+  function stopSpeedclickSession() {
+    if (!speedclickSession) {
+      return;
+    }
+    window.clearInterval(speedclickSession.timerId);
+    window.clearTimeout(speedclickSession.resetId);
+    speedclickSession = null;
+  }
+
+  function buildMemory(stage) {
+    const pairs = Math.max(1, Number(stage.pairs) || 8);
+    const symbols =
+      Array.isArray(stage.symbols) && stage.symbols.length > 0
+        ? stage.symbols
+        : ["🚀", "🐷", "🍀", "🥂", "🕛", "🎆", "⭐", "🪙"];
+    const deck = LOGIC.createMemoryDeck(symbols, pairs);
+    const pairCount = Math.floor(deck.length / 2);
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "minigame minigame--memory";
+
+    const status = document.createElement("p");
+    status.id = "memory-status";
+    status.className = "minigame__status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = `0 von ${pairCount} Paaren gefunden.`;
+
+    const grid = document.createElement("div");
+    grid.className = "memory__grid";
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", "Memory-Karten");
+
+    const cards = [];
+    deck.forEach((cardData, index) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "memory__card";
+      card.dataset.cardId = String(cardData.id);
+      card.dataset.symbol = cardData.symbol;
+      card.setAttribute("aria-label", `Karte ${index + 1}, verdeckt`);
+      card.setAttribute("aria-pressed", "false");
+
+      const back = document.createElement("span");
+      back.className = "memory__face memory__face--back";
+      back.setAttribute("aria-hidden", "true");
+      back.textContent = "✦";
+
+      const front = document.createElement("span");
+      front.className = "memory__face memory__face--front";
+      front.setAttribute("aria-hidden", "true");
+      front.textContent = cardData.symbol;
+
+      card.append(back, front);
+      grid.append(card);
+      cards.push({ data: cardData, element: card, index: index + 1 });
+    });
+
+    wrapper.append(status, grid);
+    elements.taskContent.append(wrapper);
+
+    memorySession = {
+      stage,
+      pairs: pairCount,
+      cards,
+      status,
+      matchedPairs: 0,
+      first: null,
+      locked: false,
+      finished: false,
+      timeoutId: 0
+    };
+
+    grid.addEventListener("click", (event) => {
+      const button = event.target.closest(".memory__card");
+      if (
+        !button ||
+        button.disabled ||
+        !memorySession ||
+        memorySession.locked
+      ) {
+        return;
+      }
+      const card = memorySession.cards.find(
+        (entry) => entry.element === button
+      );
+      if (card) {
+        flipMemoryCard(card);
+      }
+    });
+  }
+
+  function revealMemoryCard(card, reveal) {
+    card.element.classList.toggle("is-flipped", reveal);
+    card.element.setAttribute("aria-pressed", String(reveal));
+    if (!card.element.classList.contains("is-matched")) {
+      card.element.setAttribute(
+        "aria-label",
+        reveal
+          ? `Karte ${card.index}, ${card.data.symbol}`
+          : `Karte ${card.index}, verdeckt`
+      );
+    }
+  }
+
+  function flipMemoryCard(card) {
+    const session = memorySession;
+    if (!session || session.finished || session.locked) {
+      return;
+    }
+    if (
+      card.element.classList.contains("is-flipped") ||
+      card.element.classList.contains("is-matched")
+    ) {
+      return;
+    }
+
+    revealMemoryCard(card, true);
+
+    if (!session.first) {
+      session.first = card;
+      return;
+    }
+
+    const first = session.first;
+    session.first = null;
+    session.locked = true;
+
+    if (first.data.symbol === card.data.symbol) {
+      first.data.matched = true;
+      card.data.matched = true;
+      first.element.classList.add("is-matched");
+      card.element.classList.add("is-matched");
+      first.element.disabled = true;
+      card.element.disabled = true;
+      first.element.setAttribute(
+        "aria-label",
+        `Karte ${first.index}, ${first.data.symbol}, gefunden`
+      );
+      card.element.setAttribute(
+        "aria-label",
+        `Karte ${card.index}, ${card.data.symbol}, gefunden`
+      );
+      session.matchedPairs += 1;
+      session.status.textContent = `Paar gefunden — ${session.matchedPairs} von ${session.pairs}.`;
+      showFeedback("Paar gefunden!", false);
+      session.locked = false;
+
+      const allMatched = LOGIC.areAllPairsMatched(
+        session.cards.map((entry) => entry.data)
+      );
+      if (allMatched) {
+        session.finished = true;
+        solveActiveStage(session.stage);
+      }
+      return;
+    }
+
+    showFeedback("Kein Paar — versuch's noch mal.", true);
+    session.timeoutId = window.setTimeout(() => {
+      if (!memorySession || memorySession !== session) {
+        return;
+      }
+      revealMemoryCard(first, false);
+      revealMemoryCard(card, false);
+      session.locked = false;
+      elements.feedback.textContent = "";
+      elements.feedback.classList.remove("task-feedback--error");
+    }, 700);
+  }
+
+  function stopMemorySession() {
+    if (!memorySession) {
+      return;
+    }
+    window.clearTimeout(memorySession.timeoutId);
+    memorySession = null;
+  }
+
+  function solveActiveStage(stage) {
+    progress = LOGIC.recordSolved(progress, stage.stage, TOTAL);
+    saveProgress(progress);
+    closeDialog();
+    render();
+    showReward(stage.reward);
+
+    if (progress.completed) {
+      runFinale();
+    } else {
+      focusAfterSolve();
+    }
+  }
+
+  function runFinale() {
+    if (
+      !window.SylvesterFinale ||
+      typeof window.SylvesterFinale.run !== "function"
+    ) {
+      focusAfterSolve();
+      return;
+    }
+
+    window.SylvesterFinale.run({
+      soundStorageKey: CONFIG.soundStorageKey || "sylvester.sound.v1",
+      onClose: () => {
+        elements.resetButton.focus();
+      }
+    });
+  }
+
   function cleanupDialog() {
+    stopSpeedclickSession();
+    stopMemorySession();
+    feedbackToken += 1;
     activeStage = null;
     elements.form.reset();
     elements.taskContent.replaceChildren();
@@ -244,10 +769,11 @@
   function showFeedback(message, isError) {
     // Clear first so repeated identical errors are announced again by
     // screen readers that only react to actual text changes.
+    const token = (feedbackToken += 1);
     elements.feedback.textContent = "";
     elements.feedback.classList.toggle("task-feedback--error", Boolean(isError));
     window.requestAnimationFrame(() => {
-      if (elements.dialog.open) {
+      if (token === feedbackToken && elements.dialog.open) {
         elements.feedback.textContent = message;
       }
     });
@@ -363,6 +889,9 @@
     if (!activeStage) {
       return;
     }
+    if (activeStage.type !== "mc" && activeStage.type !== "text") {
+      return;
+    }
 
     const formData = new FormData(elements.form);
     const answer = formData.get("answer");
@@ -376,13 +905,7 @@
       return;
     }
 
-    const solvedStage = activeStage;
-    progress = LOGIC.recordSolved(progress, solvedStage.stage, TOTAL);
-    saveProgress(progress);
-    closeDialog();
-    render();
-    showReward(solvedStage.reward);
-    focusAfterSolve();
+    solveActiveStage(activeStage);
   });
 
   elements.dialogClose.addEventListener("click", closeDialog);
@@ -419,6 +942,12 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       render();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (speedclickSession) {
+      placeSpeedclickTargets(speedclickSession, 0);
     }
   });
 

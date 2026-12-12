@@ -109,6 +109,11 @@ test("stageState reflects locked, ready and fired states", () => {
   assert.equal(logic.stageState(empty, 1, TOTAL, false), "locked");
   assert.equal(logic.stageState({ solvedStages: [1] }, 1, TOTAL, true), "fired");
   assert.equal(logic.stageState({ solvedStages: [1] }, 2, TOTAL, true), "ready");
+  assert.equal(
+    logic.stageState({ solvedStages: [1] }, 1, TOTAL, false),
+    "locked",
+    "außerhalb des Sylvester-Fensters ist auch eine gelöste Stufe verriegelt"
+  );
 });
 
 test("normalizeText is tolerant of case, whitespace, punctuation and umlauts", () => {
@@ -206,6 +211,54 @@ test("serializeProgress and parseProgress round-trip safely", () => {
     solvedStages: [],
     completed: false
   });
+});
+
+test("shuffle returns a new array without mutating the source", () => {
+  const source = [1, 2, 3, 4];
+  const shuffled = logic.shuffle(source, () => 0);
+
+  assert.deepEqual(source, [1, 2, 3, 4]);
+  assert.notEqual(shuffled, source);
+  assert.deepEqual(shuffled.slice().sort(), [1, 2, 3, 4]);
+});
+
+test("createMemoryDeck creates exactly two cards per symbol", () => {
+  const symbols = ["🚀", "🐷", "🍀", "🥂", "🕛", "🎆", "⭐", "🪙"];
+  const deck = logic.createMemoryDeck(symbols, 8, () => 0.5);
+
+  assert.equal(deck.length, 16);
+  assert.equal(new Set(deck.map((card) => card.id)).size, 16);
+  symbols.forEach((symbol) => {
+    assert.equal(
+      deck.filter((card) => card.symbol === symbol).length,
+      2,
+      `Symbol ${symbol} sollte zweimal vorkommen`
+    );
+  });
+});
+
+test("createMemoryDeck caps pairs to the available symbols", () => {
+  const deck = logic.createMemoryDeck(["A", "B"], 8, () => 0.5);
+  assert.equal(deck.length, 4);
+});
+
+test("areAllPairsMatched only returns true when every card is matched", () => {
+  assert.equal(logic.areAllPairsMatched([]), false);
+  assert.equal(
+    logic.areAllPairsMatched([{ matched: true }, { matched: false }]),
+    false
+  );
+  assert.equal(
+    logic.areAllPairsMatched([{ matched: true }, { matched: true }]),
+    true
+  );
+});
+
+test("formatSeconds formats remaining time", () => {
+  assert.equal(logic.formatSeconds(15), "0:15");
+  assert.equal(logic.formatSeconds(0), "0:00");
+  assert.equal(logic.formatSeconds(65), "1:05");
+  assert.equal(logic.formatSeconds(-3), "0:00");
 });
 
 test("parseProgress accepts raw arrays and sanitizes gaps", () => {

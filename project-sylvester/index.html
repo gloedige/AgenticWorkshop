@@ -112,9 +112,36 @@
       </form>
     </dialog>
 
+    <dialog
+      id="finale-dialog"
+      class="finale-dialog"
+      aria-labelledby="finale-title"
+      aria-describedby="finale-subtitle"
+    >
+      <div class="finale">
+        <canvas id="finale-canvas" class="finale__canvas" aria-hidden="true"></canvas>
+        <div class="finale__content">
+          <p
+            id="finale-countdown"
+            class="finale__countdown"
+            aria-hidden="true"
+          ></p>
+          <h2 id="finale-title" class="finale__title">Frohes Neues Jahr!</h2>
+          <p id="finale-subtitle" class="finale__subtitle">
+            Die Batterie ist komplett — zwölf Lunten, ein Feuerwerk.
+          </p>
+          <label class="finale__sound">
+            <input type="checkbox" id="finale-sound-toggle" />
+            <span>Ton</span>
+          </label>
+        </div>
+      </div>
+    </dialog>
+
     <script defer src="js/config.js"></script>
     <script defer src="js/stages.js"></script>
     <script defer src="js/game-logic.js"></script>
+    <script defer src="js/finale.js"></script>
     <script defer src="js/app.js"></script>
   </body>
 </html>

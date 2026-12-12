@@ -77,12 +77,12 @@
   }
 
   function stageState(progress, stage, totalStages, playable) {
+    if (!playable) {
+      return "locked";
+    }
     const clean = sanitizeProgress(progress, totalStages);
     if (clean.solvedStages.includes(Number(stage))) {
       return "fired";
-    }
-    if (!playable) {
-      return "locked";
     }
     return getNextStage(clean, totalStages) === Number(stage) ? "ready" : "locked";
   }
@@ -156,6 +156,51 @@
     return isNewYearsEve || isNewYearsDay;
   }
 
+  function shuffle(items, random) {
+    const source = Array.isArray(items) ? items.slice() : [];
+    const randomFn = typeof random === "function" ? random : Math.random;
+    for (let index = source.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(randomFn() * (index + 1));
+      const temporary = source[index];
+      source[index] = source[swapIndex];
+      source[swapIndex] = temporary;
+    }
+    return source;
+  }
+
+  function createMemoryDeck(symbols, pairs, random) {
+    const pairCount = Math.max(0, Math.floor(Number(pairs) || 0));
+    const uniqueSymbols = Array.isArray(symbols)
+      ? symbols.slice(0, pairCount)
+      : [];
+    const deck = [];
+    let cardId = 1;
+
+    uniqueSymbols.forEach((symbol) => {
+      for (let copy = 0; copy < 2; copy += 1) {
+        deck.push({ id: cardId, symbol: String(symbol), matched: false });
+        cardId += 1;
+      }
+    });
+
+    return shuffle(deck, random);
+  }
+
+  function areAllPairsMatched(cards) {
+    return (
+      Array.isArray(cards) &&
+      cards.length > 0 &&
+      cards.every((card) => card.matched === true)
+    );
+  }
+
+  function formatSeconds(value) {
+    const total = Math.max(0, Math.ceil(Number(value) || 0));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  }
+
   function serializeProgress(progress) {
     return JSON.stringify({
       version: PROGRESS_VERSION,
@@ -199,7 +244,11 @@
     checkAnswer,
     isPlayableDate,
     serializeProgress,
-    parseProgress
+    parseProgress,
+    shuffle,
+    createMemoryDeck,
+    areAllPairsMatched,
+    formatSeconds
   };
 
   global.SylvesterLogic = api;
