@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Eine interaktive Sylvester-Feuerwerksbatterie mit zwölf Lunten und einem großen Mitternachts-Finale."
+    />
+    <title>Sylvester-Feuerwerk-Batterie</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true"></div>
+
+    <header class="hero">
+      <p class="hero__eyebrow">12 Lunten · ein Finale</p>
+      <h1 class="hero__title">Sylvester-Feuerwerk-Batterie</h1>
+      <p class="hero__subtitle">
+        Zünde Lunte für Lunte. Jede richtige Antwort lässt den Funken nach oben
+        springen — bis zum großen Mitternachts-Finale.
+      </p>
+
+      <div class="progress">
+        <div
+          class="progress__track"
+          role="progressbar"
+          aria-label="Gezündete Lunten"
+          aria-valuemin="0"
+          aria-valuemax="12"
+          aria-valuenow="0"
+        >
+          <span id="progress-fill" class="progress__fill"></span>
+        </div>
+        <p id="progress-text" class="progress__text">0 von 12 Lunten gezündet</p>
+        <p id="progress-hint" class="progress__hint">
+          Beginne unten bei Lunte 1.
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <section class="battery-section" aria-labelledby="battery-heading">
+        <h2 id="battery-heading" class="sr-only">Feuerwerksbatterie</h2>
+
+        <p
+          id="status-message"
+          class="status-message"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></p>
+
+        <div
+          id="completion-banner"
+          class="completion-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+
+        <div
+          id="reward-toast"
+          class="reward-toast"
+          role="status"
+          aria-live="polite"
+        ></div>
+
+        <ol id="battery" class="battery" aria-label="Feuerwerksbatterie mit zwölf Stufen"></ol>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <button id="reset-button" class="reset-link" type="button">
+        Fortschritt zurücksetzen
+      </button>
+      <p id="storage-warning" class="storage-warning" role="status" hidden>
+        Dieser Browser kann den Fortschritt nicht speichern — das Spiel läuft
+        nur für diese Sitzung.
+      </p>
+    </footer>
+
+    <dialog id="task-dialog" class="task-dialog" aria-labelledby="dialog-title">
+      <form id="task-form" class="task-form">
+        <header class="task-dialog__header">
+          <p id="dialog-eyebrow" class="task-dialog__eyebrow"></p>
+          <h2 id="dialog-title" class="task-dialog__title"></h2>
+          <button
+            id="dialog-close"
+            class="icon-button"
+            type="button"
+            aria-label="Dialog schließen"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </header>
+
+        <div id="task-content" class="task-content"></div>
+
+        <p
+          id="dialog-feedback"
+          class="task-feedback"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <div class="task-actions">
+          <button id="submit-button" class="button button--primary" type="submit">
+            Zünden
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script defer src="js/config.js"></script>
+    <script defer src="js/stages.js"></script>
+    <script defer src="js/game-logic.js"></script>
+    <script defer src="js/app.js"></script>
+  </body>
+</html>
