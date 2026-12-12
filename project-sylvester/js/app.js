@@ -7,6 +7,8 @@
     ? window.STAGES.slice().sort((a, b) => a.stage - b.stage)
     : [];
   const TOTAL = STAGES.length;
+  const BATTERY_COLUMNS = 4;
+  const BATTERY_ROWS = Math.max(1, Math.ceil(TOTAL / BATTERY_COLUMNS));
   const STORAGE_KEY = CONFIG.progressStorageKey || "sylvester.progress.v1";
 
   const STATE_LABELS = {
@@ -83,38 +85,59 @@
       if (stage.stage === TOTAL) {
         item.classList.add("stage--finale");
       }
-      // Stage 1 sits at the bottom of the battery, stage N at the top.
-      item.style.gridRow = String(TOTAL + 1 - stage.stage);
+
+      // 4x3 top-down battery: stage 1 sits in the bottom-left corner,
+      // stage 12 in the top-right corner.
+      const stageIndex = stage.stage - 1;
+      item.style.gridColumn = String((stageIndex % BATTERY_COLUMNS) + 1);
+      item.style.gridRow = String(
+        BATTERY_ROWS - Math.floor(stageIndex / BATTERY_COLUMNS)
+      );
 
       const button = document.createElement("button");
       button.type = "button";
       button.className = "stage__button";
       button.dataset.stage = String(stage.stage);
       button.disabled = state !== "ready";
+      const finaleLabel = stage.stage === TOTAL ? ", Finale" : "";
       button.setAttribute(
         "aria-label",
-        `${stage.fuseLabel || `Lunte ${stage.stage}`}, Stufe ${stage.stage} von ${TOTAL}, ${STATE_LABELS[state]}`
+        `${stage.fuseLabel || `Lunte ${stage.stage}`}, Stufe ${stage.stage} von ${TOTAL}${finaleLabel}, ${STATE_LABELS[state]}`
       );
+
+      const tube = document.createElement("span");
+      tube.className = "stage__tube";
+      tube.setAttribute("aria-hidden", "true");
+
+      const cavity = document.createElement("span");
+      cavity.className = "stage__cavity";
+
+      const fuse = document.createElement("span");
+      fuse.className = "stage__fuse";
 
       const number = document.createElement("span");
       number.className = "stage__number";
-      number.setAttribute("aria-hidden", "true");
       number.textContent = String(stage.stage);
+
+      const icon = document.createElement("span");
+      icon.className = "stage__icon";
+      icon.textContent = STATE_ICONS[state];
+
+      cavity.append(fuse);
+      tube.append(cavity, number, icon);
 
       const label = document.createElement("span");
       label.className = "stage__label";
       label.textContent = stage.fuseLabel || `Lunte ${stage.stage}`;
 
-      const fuse = document.createElement("span");
-      fuse.className = "stage__fuse";
-      fuse.setAttribute("aria-hidden", "true");
+      if (stage.stage === TOTAL) {
+        const finaleTag = document.createElement("span");
+        finaleTag.className = "stage__finale-tag";
+        finaleTag.textContent = "Finale";
+        label.append(finaleTag);
+      }
 
-      const icon = document.createElement("span");
-      icon.className = "stage__icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = STATE_ICONS[state];
-
-      button.append(number, label, fuse, icon);
+      button.append(tube, label);
       item.append(button);
       elements.battery.append(item);
     });
