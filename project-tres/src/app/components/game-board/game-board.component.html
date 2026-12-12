@@ -1,0 +1,192 @@
+<div class="game-board">
+<header class="game-header">
+  <div class="brand" aria-label="tres">tres</div>
+  <p class="turn-status" aria-live="polite">{{ game.message() }}</p>
+  <button class="ghost-button" type="button" (click)="game.openRules()">
+    Spielregeln
+  </button>
+</header>
+
+<section
+  class="table"
+  [attr.data-bots]="game.botPlayers().length"
+  aria-label="Spieltisch"
+>
+  <div class="table__center">
+    <div class="pile draw-pile">
+      <div class="draw-pile__stack" aria-hidden="true">
+        <span class="card-back"></span>
+        <span class="card-back card-back--middle"></span>
+        <span class="card-back card-back--front"></span>
+      </div>
+      <span class="pile__count">{{ game.deckCount() }} Karten</span>
+    </div>
+
+    <div class="table__middle">
+      <div
+        class="current-color"
+        [attr.data-color]="game.currentColor()"
+        aria-live="polite"
+      >
+        <span class="current-color__symbol" aria-hidden="true">
+          {{ colorSymbol(game.currentColor()) }}
+        </span>
+        <span>{{ colorName(game.currentColor()) }}</span>
+      </div>
+
+      @if (game.pendingDraw() > 0) {
+        <div class="penalty-badge">
+          Strafe +{{ game.pendingDraw() }}
+        </div>
+      }
+    </div>
+
+    <div class="pile discard-pile">
+      @if (game.topCard(); as top) {
+        <app-card [card]="top" [disabled]="true" />
+      }
+    </div>
+
+    <div
+      class="direction"
+      [attr.aria-label]="
+        game.direction() === 1
+          ? 'Spielrichtung im Uhrzeigersinn'
+          : 'Spielrichtung gegen den Uhrzeigersinn'
+      "
+    >
+      {{ game.direction() === 1 ? '↻' : '↺' }}
+    </div>
+  </div>
+
+  <div class="bot-bar">
+    @for (bot of game.botPlayers(); track bot.id; let index = $index) {
+      <div
+        class="bot-seat bot-seat--{{ botPosition(index) }}"
+        [class.bot-seat--active]="game.currentPlayer()?.id === bot.id"
+      >
+        <div class="bot-seat__avatar" aria-hidden="true">
+          {{ bot.name.slice(-1) }}
+        </div>
+        <div class="bot-seat__info">
+          <strong>{{ bot.name }}</strong>
+          <span>{{ bot.hand.length }} Karten</span>
+        </div>
+        <div class="bot-seat__cards" aria-hidden="true">
+          <span class="mini-card"></span>
+          <span class="mini-card"></span>
+          <span class="mini-card"></span>
+        </div>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="human-area" [class.human-area--active]="game.isHumanTurn()">
+  <div class="human-header">
+    <div class="human-info">
+      <span class="human-avatar" aria-hidden="true">{{
+        game.human()?.name?.charAt(0)
+      }}</span>
+      <strong>{{ game.human()?.name }}</strong>
+      <span>{{ game.humanHand().length }} Karten</span>
+    </div>
+
+    <div class="actions">
+      <button
+        class="button button--secondary"
+        type="button"
+        [disabled]="!game.canDraw()"
+        (click)="game.drawHumanCard()"
+      >
+        Karte ziehen
+      </button>
+
+      @if (game.pendingDraw() > 0 && game.isHumanTurn()) {
+        <button
+          class="button button--danger"
+          type="button"
+          (click)="game.takePenalty()"
+        >
+          Strafe aufnehmen ({{ game.pendingDraw() }})
+        </button>
+      }
+
+      @if (game.canEndTurn()) {
+        <button
+          class="button button--secondary"
+          type="button"
+          (click)="game.endHumanTurn()"
+        >
+          Zug beenden
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="hand" [class.hand--disabled]="!game.isHumanTurn()">
+    @for (card of game.humanHand(); track card.id) {
+      <app-card
+        [card]="card"
+        [playable]="game.isPlayable(card.id)"
+        [muted]="!game.isPlayable(card.id)"
+        (cardClick)="playCard($event)"
+      />
+    }
+  </div>
+</section>
+</div>
+
+@if (game.pendingWild()) {
+  <div class="modal-backdrop">
+    <div
+      class="modal color-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="color-title"
+    >
+      <p class="modal__eyebrow">Wild-Karte</p>
+      <h2 id="color-title">Farbe wählen</h2>
+      <p class="modal__hint">Welche Farbe soll als Nächstes gelten?</p>
+
+      <div class="color-options">
+        @for (color of colors; track color) {
+          <button
+            type="button"
+            class="color-option color-option--{{ color }}"
+            (click)="game.chooseColor(color)"
+          >
+            <span aria-hidden="true">{{ colorSymbol(color) }}</span>
+            <span>{{ colorName(color) }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+@if (game.winner(); as winner) {
+  <div class="modal-backdrop">
+    <div
+      class="modal win-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="win-title"
+    >
+      <p class="modal__eyebrow">Runde beendet</p>
+      <h2 id="win-title">
+        {{ winner.isHuman ? 'Du gewinnst!' : winner.name + ' gewinnt!' }}
+      </h2>
+      <p class="modal__hint">
+        Alle Karten abgelegt — die Runde ist vorbei. Zeit für die nächste?
+      </p>
+      <button
+        class="button button--primary win-modal__button"
+        type="button"
+        (click)="game.newRound()"
+      >
+        Neue Runde
+      </button>
+    </div>
+  </div>
+}

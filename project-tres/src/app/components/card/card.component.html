@@ -1,0 +1,29 @@
+<button
+  type="button"
+  class="card"
+  [class.card--red]="card().color === 'red'"
+  [class.card--yellow]="card().color === 'yellow'"
+  [class.card--green]="card().color === 'green'"
+  [class.card--blue]="card().color === 'blue'"
+  [class.card--wild]="card().color === 'wild'"
+  [class.card--action]="card().type !== 'number'"
+  [class.card--playable]="playable()"
+  [class.card--disabled]="muted()"
+  [disabled]="disabled()"
+  [attr.aria-disabled]="muted() ? 'true' : null"
+  [attr.aria-label]="ariaLabel()"
+  (click)="cardClick.emit(card())"
+>
+  <span class="card__corner card__corner--top">{{ centerLabel() }}</span>
+  <span class="card__corner card__corner--bottom">{{ centerLabel() }}</span>
+  <span class="card__color-symbol" aria-hidden="true">{{ colorSymbol() }}</span>
+
+  <span class="card__badge" aria-hidden="true">
+    <span class="card__value">{{ centerLabel() }}</span>
+    @if (card().type !== 'number') {
+      <span class="card__type">{{ typeLabel() }}</span>
+    }
+  </span>
+
+  <span class="card__color-name" aria-hidden="true">{{ colorName() }}</span>
+</button>

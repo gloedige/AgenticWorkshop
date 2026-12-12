@@ -1,0 +1,93 @@
+@if (game.rulesOpen()) {
+  <div class="modal-backdrop" (click)="game.closeRules()">
+    <div
+      class="modal rules-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rules-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="rules-modal__header">
+        <div>
+          <p class="modal__eyebrow">tres</p>
+          <h2 id="rules-title">Spielregeln</h2>
+        </div>
+        <button
+          class="icon-button"
+          type="button"
+          aria-label="Spielregeln schließen"
+          autofocus
+          (click)="game.closeRules()"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="rules-body">
+        <section>
+          <h3>Ziel</h3>
+          <p>
+            Wer zuerst keine Handkarten mehr hat, gewinnt die Runde. Es gibt
+            keine Punkte und keine Partie über mehrere Runden.
+          </p>
+        </section>
+
+        <section>
+          <h3>Karte legen</h3>
+          <p>
+            Lege eine Karte, die in <strong>Farbe</strong> oder
+            <strong>Zahl/Symbol</strong> zur obersten Ablagekarte passt. Wild-
+            und Wild-Draw-Four-Karten darfst du immer legen.
+          </p>
+        </section>
+
+        <section>
+          <h3>Sonderkarten</h3>
+          <ul>
+            <li><strong>⊘ Aussetzen:</strong> die nächste Person setzt aus.</li>
+            <li>
+              <strong>↻ Richtung:</strong> die Spielrichtung dreht sich. Bei
+              zwei Spielern wirkt sie wie Aussetzen.
+            </li>
+            <li>
+              <strong>+2 Zieh zwei:</strong> die nächste Person nimmt zwei
+              Karten oder stapelt eine passende Draw-Karte.
+            </li>
+            <li><strong>★ Wild:</strong> du wählst die neue Farbe.</li>
+            <li>
+              <strong>+4 Wild Draw Four:</strong> Farbe wählen, die nächste
+              Person nimmt vier Karten oder stapelt.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h3>Stapeln</h3>
+          <p>
+            Liegt eine offene Strafe vor, darfst du eine Draw-Karte mit
+            mindestens gleicher Strafe legen: Zieh-zwei auf Zieh-zwei, Wild
+            Draw Four auf Zieh-zwei oder auf Wild Draw Four. Zieh-zwei auf Wild
+            Draw Four ist nicht erlaubt. Die Strafen addieren sich.
+          </p>
+        </section>
+
+        <section>
+          <h3>Ziehen</h3>
+          <p>
+            Ziehen ist nur erlaubt, wenn keine Karte passt und keine Strafe
+            offen ist. Passt die gezogene Karte, darfst du sie sofort legen oder
+            den Zug beenden. Sonst endet der Zug automatisch.
+          </p>
+        </section>
+
+        <section>
+          <h3>Nachziehstapel leer</h3>
+          <p>
+            Der Ablagestapel ohne oberste Karte wird neu gemischt. Ist danach
+            nichts mehr da, endet der Zug ohne Ziehen.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+}

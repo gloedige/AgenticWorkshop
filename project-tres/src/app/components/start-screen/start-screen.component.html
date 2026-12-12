@@ -1,0 +1,66 @@
+<section class="start-screen">
+  <div class="start-card">
+    <div class="start-logo" aria-hidden="true">
+      <span class="start-logo__card start-logo__card--red">7</span>
+      <span class="start-logo__card start-logo__card--yellow">+2</span>
+      <span class="start-logo__card start-logo__card--green">↻</span>
+      <span class="start-logo__card start-logo__card--blue">★</span>
+    </div>
+
+    <p class="start-eyebrow">Kartenfarben-Duell</p>
+    <h1>tres</h1>
+    <p class="start-subtitle">
+      Lege passende Farben und Zahlen, setze Sonderkarten ein und werde als
+      Erste:r alle Karten los. Eine Runde, 1–3 Bots, kein Schnickschnack.
+    </p>
+
+    <form class="start-form" (ngSubmit)="start()">
+      <label class="field-label" for="player-name">
+        Dein Name <span>(optional)</span>
+      </label>
+      <input
+        id="player-name"
+        name="playerName"
+        class="text-input"
+        [(ngModel)]="playerName"
+        maxlength="20"
+        placeholder="Du"
+        autocomplete="nickname"
+      />
+
+      <fieldset class="bot-choice">
+        <legend>Gegner</legend>
+        <div class="bot-choice__row">
+          @for (count of botOptions; track count) {
+            <label
+              class="bot-chip"
+              [class.bot-chip--active]="botCount === count"
+            >
+              <input
+                type="radio"
+                name="botCount"
+                [value]="count"
+                [checked]="botCount === count"
+                (change)="setBotCount(count)"
+              />
+              {{ count }} Bot{{ count === 1 ? '' : 's' }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <div class="start-actions">
+        <button
+          class="button button--secondary"
+          type="button"
+          (click)="game.openRules()"
+        >
+          Spielregeln
+        </button>
+        <button class="button button--primary" type="submit">
+          Spiel starten
+        </button>
+      </div>
+    </form>
+  </div>
+</section>

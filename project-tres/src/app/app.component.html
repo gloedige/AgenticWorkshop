@@ -1,0 +1,9 @@
+<main class="app-shell">
+  @if (game.state()) {
+    <app-game-board />
+  } @else {
+    <app-start-screen />
+  }
+</main>
+
+<app-rules-dialog />
